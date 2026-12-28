@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>M + N — Salta de Noche</title>
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #040710;
+      color: #fff;
+      font-family: 'Poppins', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .stage-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 1100px;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      max-height: 92vh;
+      background: #060b19;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85), 0 0 35px rgba(130, 160, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    @media (max-width: 768px) and (orientation: portrait) {
+      .stage-wrapper {
+        width: 100vw;
+        height: 72vh;
+        max-height: none;
+        aspect-ratio: auto;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+      }
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .dedication {
+      position: absolute;
+      top: 18px;
+      left: 22px;
+      font-family: 'Great Vibes', cursive;
+      font-size: clamp(1.3rem, 3.2vw, 2rem);
+      color: rgba(255, 238, 246, 0.92);
+      text-shadow: 0 0 14px rgba(255, 130, 180, 0.65);
+      pointer-events: none;
+      user-select: none;
+      z-index: 5;
+    }
+    .signature {
+      position: absolute;
+      bottom: 78px;
+      left: 20px;
+      font-family: 'Great Vibes', cursive;
+      font-size: clamp(1.2rem, 2.5vw, 1.75rem);
+      color: rgba(255, 255, 255, 0.68);
+      text-shadow: 0 0 8px rgba(180, 200, 255, 0.45);
+      pointer-events: none;
+      user-select: none;
+      z-index: 5;
+    }
+    .controls {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      width: 96%;
+      z-index: 10;
+    }
+    button {
+      background: rgba(12, 17, 32, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.74rem;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    button:hover {
+      background: rgba(255, 110, 165, 0.28);
+      border-color: rgba(255, 150, 195, 0.6);
+    }
+    button.active {
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.62), rgba(139, 92, 246, 0.62));
+      border-color: rgba(255, 190, 220, 0.85);
+      box-shadow: 0 0 14px rgba(236, 72, 153, 0.45);
+    }
+  </style>
+</head>
+<body>
+
+<div class="stage-wrapper">
+  <canvas id="scene" width="1280" height="720"></canvas>
+  <div class="dedication">Te amaré por siempre</div>
+  <div class="signature">M + N</div>
+
+  <!-- Archivo de audio MP3 (debe llamarse musica.mp3 y estar en la misma carpeta que index.html) -->
+  <audio id="bg-music" src="musica.mp3" loop preload="auto"></audio>
+
+  <div class="controls">
+    <button id="btn-walk" class="active" onclick="setMode('walk')">Caminar</button>
+    <button id="btn-hug" onclick="setMode('hug')">Abrazarse</button>
+    <button id="btn-sit" onclick="setMode('sit')">Sentarse</button>
+    <button id="btn-kiss" onclick="setMode('kiss')">Mirarse y besarse</button>
+    <button id="btn-moto" onclick="setMode('moto')">Pasear en moto</button>
+    <button id="btn-moon" onclick="setMode('moon')">Mirar la luna</button>
+    <button id="btn-bag" onclick="toggleBag()">Llevar cartera: No</button>
+    <button id="btn-music" onclick="toggleMusic()">Música: Off</button>
+    <button onclick="launchFireworksText('TE AMO')">Fuegos: Te Amo</button>
+    <button onclick="launchFireworksText('FELIZ AÑO NUEVO')">Fuegos: Feliz Año Nuevo</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('scene');
+const ctx = canvas.getContext('2d');
+
+// Función compatible con TODOS los navegadores y celulares (evita fallos con roundRect)
+function roundedRect(x, y, w, h, r) {
+  const radius = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+let mode = 'walk';
+let boyHoldsBag = false;
+let isMusicPlaying = false;
+let time = 0;
+let scrollX = 0;
+
+const bgMusic = document.getElementById('bg-music');
+const btnMusic = document.getElementById('btn-music');
+
+function toggleMusic() {
+  if (bgMusic.paused) {
+    bgMusic.play().then(() => {
+      isMusicPlaying = true;
+      btnMusic.textContent = 'Música: On';
+      btnMusic.classList.add('active');
+    }).catch(() => {
+      alert('Asegúrate de haber subido el archivo "musica.mp3" junto a index.html');
+    });
+  } else {
+    bgMusic.pause();
+    isMusicPlaying = false;
+    btnMusic.textContent = 'Música: Off';
+    btnMusic.classList.remove('active');
+  }
+}
+
+document.body.addEventListener('click', function autoStartMusic(e) {
+  if (e.target && e.target.id === 'btn-music') return;
+  if (bgMusic.paused && !isMusicPlaying) {
+    bgMusic.play().then(() => {
+      isMusicPlaying = true;
+      btnMusic.textContent = 'Música: On';
+      btnMusic.classList.add('active');
+    }).catch(() => {});
+  }
+}, { once: true });
+
+const stars = Array.from({ length: 165 }, () => ({
+  x: Math.random() * canvas.width,
+  y: Math.random() * 380,
+  r: Math.random() * 1.6 + 0.3,
+  phase: Math.random() * Math.PI * 2,
+  tint: Math.random() > 0.8 ? '#dbeafe' : '#ffffff'
+}));
+
+const clouds = Array.from({ length: 5 }, (_, i) => ({
+  x: i * 310 + 80,
+  y: 75 + (i % 3) * 48,
+  w: 220 + (i % 2) * 90,
+  speed: 0.12 + (i % 3) * 0.04
+}));
+
+const cityWindows = Array.from({ length: 140 }, () => ({
+  x: Math.random() * canvas.width,
+  y: 465 + Math.random() * 72,
+  w: Math.random() > 0.5 ? 2.5 : 1.8,
+  h: Math.random() > 0.5 ? 2 : 1.5,
+  color: Math.random() > 0.25 ? '#fcd34d' : '#fffbeb',
+  alpha: 0.35 + Math.random() * 0.55
+}));
+
+const hillLights = Array.from({ length: 95 }, () => ({
+  rx: Math.random(),
+  ry: Math.random(),
+  color: Math.random() > 0.3 ? '#ffd27d' : '#fff3d1',
+  size: Math.random() * 1.8 + 0.8
+}));
+
+const trees = Array.from({ length: 14 }, (_, i) => ({
+  x: i * 110,
+  r: 22 + (i % 3) * 9,
+  h: 34 + (i % 2) * 14
+}));
+
+let particles = [];
+let hearts = [];
+
+function setMode(newMode) {
+  mode = newMode;
+  document.querySelectorAll('.controls button').forEach(b => {
+    if (b.id && b.id !== 'btn-bag' && b.id !== 'btn-music') b.classList.remove('active');
+  });
+  const activeBtn = document.getElementById('btn-' + newMode);
+  if (activeBtn) activeBtn.classList.add('active');
+}
+
+function toggleBag() {
+  boyHoldsBag = !boyHoldsBag;
+  const btn = document.getElementById('btn-bag');
+  btn.textContent = `Llevar cartera: ${boyHoldsBag ? 'Sí' : 'No'}`;
+  btn.classList.toggle('active', boyHoldsBag);
+}
+
+function launchFireworksText(text) {
+  const off = document.createElement('canvas');
+  off.width = 900;
+  off.height = 180;
+  const octx = off.getContext('2d');
+  octx.fillStyle = '#fff';
+  octx.font = 'bold 74px sans-serif';
+  octx.textAlign = 'center';
+  octx.textBaseline = 'middle';
+  octx.fillText(text, off.width / 2, off.height / 2);
+
+  const imgData = octx.getImageData(0, 0, off.width, off.height).data;
+  const palette = text === 'TE AMO'
+    ? ['#ff5fa2', '#ff85b3', '#ffd1e3', '#ff3b7f']
+    : ['#ffd700', '#7dd3fc', '#f472b6', '#a78bfa', '#ffffff'];
+
+  const step = 5;
+  for (let y = 0; y < off.height; y += step) {
+    for (let x = 0; x < off.width; x += step) {
+      const idx = (y * off.width + x) * 4;
+      if (imgData[idx + 3] > 150) {
+        const tx = (canvas.width - off.width) / 2 + x;
+        const ty = 85 + y;
+        const color = palette[Math.floor(Math.random() * palette.length)];
+        particles.push({
+          x: canvas.width / 2 + (Math.random() - 0.5) * 140,
+          y: 260,
+          tx, ty,
+          alpha: 1,
+          life: 240 + Math.random() * 40,
+          color,
+          size: 2.1
+        });
+      }
+    }
+  }
+}
+
+function spawnHeart(x, y) {
+  if (Math.random() < 0.06) {
+    hearts.push({
+      x: x + (Math.random() - 0.5) * 40,
+      y: y - 20,
+      vy: -0.7 - Math.random() * 0.6,
+      alpha: 0.9,
+      size: 6 + Math.random() * 5
+    });
+  }
+}
+
+function drawBackground() {
+  const sky = ctx.createLinearGradient(0, 0, 0, 550);
+  sky.addColorStop(0, '#030611');
+  sky.addColorStop(0.45, '#0b142e');
+  sky.addColorStop(0.8, '#162347');
+  sky.addColorStop(1, '#233159');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  stars.forEach(s => {
+    const twinkle = 0.4 + 0.6 * Math.sin(time * 2.2 + s.phase);
+    ctx.fillStyle = s.tint;
+    ctx.globalAlpha = twinkle;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  clouds.forEach(c => {
+    const cx = ((c.x + time * 14 * c.speed) % (canvas.width + 300)) - 150;
+    const cg = ctx.createRadialGradient(cx, c.y, 10, cx, c.y, c.w * 0.6);
+    cg.addColorStop(0, 'rgba(148, 175, 235, 0.07)');
+    cg.addColorStop(1, 'rgba(148, 175, 235, 0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.ellipse(cx, c.y, c.w * 0.6, 32, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const moonX = mode === 'moon' ? 640 : 1040;
+  const moonY = mode === 'moon' ? 145 : 120;
+  const moonR = mode === 'moon' ? 46 : 36;
+  const glow = ctx.createRadialGradient(moonX, moonY, moonR * 0.5, moonX, moonY, moonR * 4.2);
+  glow.addColorStop(0, 'rgba(255, 250, 228, 0.45)');
+  glow.addColorStop(0.4, 'rgba(219, 234, 254, 0.14)');
+  glow.addColorStop(1, 'rgba(255, 250, 225, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, moonR * 4.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  const moonGrad = ctx.createRadialGradient(moonX - moonR * 0.25, moonY - moonR * 0.25, 4, moonX, moonY, moonR);
+  moonGrad.addColorStop(0, '#fffef5');
+  moonGrad.addColorStop(0.85, '#fef3c7');
+  moonGrad.addColorStop(1, '#fde68a');
+  ctx.fillStyle = moonGrad;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(180, 165, 130, 0.16)';
+  ctx.beginPath();
+  ctx.arc(moonX - moonR * 0.28, moonY - moonR * 0.15, moonR * 0.22, 0, Math.PI * 2);
+  ctx.arc(moonX + moonR * 0.22, moonY + moonR * 0.24, moonR * 0.18, 0, Math.PI * 2);
+  ctx.arc(moonX + moonR * 0.15, moonY - moonR * 0.32, moonR * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#0c152e';
+  ctx.beginPath();
+  ctx.moveTo(0, 540);
+  ctx.lineTo(0, 445);
+  ctx.quadraticCurveTo(220, 415, 440, 435);
+  ctx.quadraticCurveTo(850, 390, 1280, 430);
+  ctx.lineTo(1280, 540);
+  ctx.closePath();
+  ctx.fill();
+
+  const hillGrad = ctx.createLinearGradient(0, 295, 0, 550);
+  hillGrad.addColorStop(0, '#0a1226');
+  hillGrad.addColorStop(0.6, '#070d1d');
+  hillGrad.addColorStop(1, '#050814');
+  ctx.fillStyle = hillGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, 540);
+  ctx.quadraticCurveTo(280, 440, 520, 350);
+  ctx.quadraticCurveTo(660, 295, 780, 345);
+  ctx.quadraticCurveTo(1020, 440, 1280, 530);
+  ctx.lineTo(1280, 560);
+  ctx.lineTo(0, 560);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(186, 210, 255, 0.18)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 540);
+  ctx.quadraticCurveTo(280, 440, 520, 350);
+  ctx.quadraticCurveTo(660, 295, 780, 345);
+  ctx.quadraticCurveTo(1020, 440, 1280, 530);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 210, 125, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(475, 515);
+  ctx.quadraticCurveTo(620, 485, 560, 455);
+  ctx.quadraticCurveTo(510, 430, 665, 405);
+  ctx.quadraticCurveTo(730, 388, 635, 365);
+  ctx.stroke();
+
+  hillLights.forEach(l => {
+    const lx = 380 + l.rx * 520;
+    const ly = 345 + l.ry * 185;
+    if (ly > 345 + Math.abs(lx - 650) * 0.35) {
+      ctx.fillStyle = l.color;
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.arc(lx, ly, l.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = '#060a17';
+  for (let bx = 0; bx < canvas.width; bx += 38) {
+    const bh = 22 + ((bx * 17) % 34);
+    ctx.fillRect(bx, 540 - bh, 34, bh);
+  }
+  cityWindows.forEach(w => {
+    ctx.fillStyle = w.color;
+    ctx.globalAlpha = w.alpha;
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+  });
+  ctx.globalAlpha = 1;
+
+  const cityHaze = ctx.createLinearGradient(0, 485, 0, 545);
+  cityHaze.addColorStop(0, 'rgba(255, 195, 110, 0)');
+  cityHaze.addColorStop(1, 'rgba(255, 195, 110, 0.14)');
+  ctx.fillStyle = cityHaze;
+  ctx.fillRect(0, 485, canvas.width, 60);
+
+  const crossX = 655;
+  const crossY = 285;
+  ctx.strokeStyle = '#ffe599';
+  ctx.shadowColor = '#ffd166';
+  ctx.shadowBlur = 16;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(crossX, crossY);
+  ctx.lineTo(crossX, crossY + 26);
+  ctx.moveTo(crossX - 9, crossY + 8);
+  ctx.lineTo(crossX + 9, crossY + 8);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  ctx.strokeStyle = 'rgba(200, 215, 255, 0.25)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(240, 520);
+  ctx.lineTo(655, 305);
+  ctx.stroke();
+
+  const cabT = (Math.sin(time * 0.25) + 1) / 2;
+  const cabX = 240 + (655 - 240) * cabT;
+  const cabY = 520 + (305 - 520) * cabT;
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(cabX - 5, cabY + 2, 10, 7);
+
+  const treeSpan = 1540;
+  trees.forEach(t => {
+    const tx = ((t.x - scrollX * 0.35) % treeSpan + treeSpan) % treeSpan - 100;
+    ctx.fillStyle = '#070d1a';
+    ctx.beginPath();
+    ctx.arc(tx, 540 - t.h, t.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const groundGrad = ctx.createLinearGradient(0, 540, 0, 720);
+  groundGrad.addColorStop(0, '#11182c');
+  groundGrad.addColorStop(0.2, '#0b1020');
+  groundGrad.addColorStop(1, '#060913');
+  ctx.fillStyle = groundGrad;
+  ctx.fillRect(0, 540, canvas.width, 180);
+
+  ctx.strokeStyle = 'rgba(255, 220, 155, 0.28)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 540);
+  ctx.lineTo(canvas.width, 540);
+  ctx.stroke();
+
+  const lampSpacing = 340;
+  for (let i = -1; i < 6; i++) {
+    const lx = ((i * lampSpacing - scrollX * 0.7) % (lampSpacing * 5) + lampSpacing * 5) % (lampSpacing * 5) - 100;
+
+    const floorReflect = ctx.createRadialGradient(lx, 558, 4, lx, 558, 95);
+    floorReflect.addColorStop(0, 'rgba(255, 210, 125, 0.18)');
+    floorReflect.addColorStop(1, 'rgba(255, 210, 125, 0)');
+    ctx.fillStyle = floorReflect;
+    ctx.beginPath();
+    ctx.ellipse(lx, 558, 95, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#182032';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(lx, 540);
+    ctx.lineTo(lx, 408);
+    ctx.stroke();
+
+    const lampGlow = ctx.createRadialGradient(lx, 403, 2, lx, 403, 68);
+    lampGlow.addColorStop(0, 'rgba(255, 220, 140, 0.6)');
+    lampGlow.addColorStop(0.5, 'rgba(255, 200, 110, 0.16)');
+    lampGlow.addColorStop(1, 'rgba(255, 215, 130, 0)');
+    ctx.fillStyle = lampGlow;
+    ctx.beginPath();
+    ctx.arc(lx, 403, 68, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(lx, 403, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawLabel(text, x, y) {
+  ctx.save();
+  ctx.font = '300 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function drawHandbag(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = '#27272a';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, -10, 10, Math.PI, 0);
+  ctx.stroke();
+  ctx.fillStyle = '#09090b';
+  ctx.strokeStyle = '#52525b';
+  ctx.lineWidth = 1.2;
+  roundedRect(-12, -8, 24, 18, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#e4e4e7';
+  ctx.fillRect(-3, -2, 6, 3);
+  ctx.restore();
+}
+
+function drawBoy(x, y, options = {}) {
+  const { facing = 1, walkPhase = 0, pose = 'walk', holdBag = false, holdingHands = false } = options;
+  ctx.save();
+  ctx.translate(x, y);
+
+  const skin = '#b87d56';
+  const hairColor = '#14151c';
+  const bob = pose === 'walk' ? Math.abs(Math.sin(walkPhase)) * 3 : 0;
+
+  if (pose === 'back') {
+    ctx.fillStyle = '#0f1015';
+    ctx.fillRect(-14, -85, 11, 80);
+    ctx.fillRect(3, -85, 11, 80);
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(-15, -6, 13, 6);
+    ctx.fillRect(2, -6, 13, 6);
+    ctx.fillStyle = '#111217';
+    roundedRect(-19, -148, 38, 66, 8);
+    ctx.fill();
+
+    ctx.fillStyle = skin;
+    ctx.fillRect(-25, -142, 7, 50);
+    ctx.strokeStyle = '#d4d4d8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-25, -96);
+    ctx.lineTo(-18, -96);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(21, -140);
+    ctx.rotate(-0.14);
+    ctx.fillStyle = skin;
+    ctx.fillRect(-3.5, 0, 7, 48);
+    ctx.restore();
+
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.arc(0, -168, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = hairColor;
+    ctx.beginPath();
+    ctx.arc(0, -170, 17.5, Math.PI * 0.85, Math.PI * 2.15);
+    ctx.lineTo(13, -156);
+    ctx.lineTo(-13, -156);
+    ctx.closePath();
+    ctx.fill();
+
+    drawLabel('Yo', 0, -212);
+    ctx.restore();
+    return;
+  }
+
+  ctx.scale(facing, 1);
+
+  if (pose === 'sit' || pose === 'moto') {
+    ctx.fillStyle = '#0f1015';
+    roundedRect(-6, -54, 34, 12, 5);
+    ctx.fill();
+    roundedRect(18, -52, 12, 46, 5);
+    ctx.fill();
+    ctx.fillStyle = '#18181b';
+    roundedRect(17, -8, 20, 8, 3);
+    ctx.fill();
+  } else {
+    const swing = pose === 'walk' ? Math.sin(walkPhase) * 14 : 0;
+    ctx.save();
+    ctx.translate(0, -85 + bob);
+    ctx.save();
+    ctx.rotate((-swing * Math.PI) / 180);
+    ctx.fillStyle = '#0b0c10';
+    ctx.fillRect(-6, 0, 12, 78);
+    ctx.fillStyle = '#18181b';
+    roundedRect(-6, 76, 20, 8, 3);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate((swing * Math.PI) / 180);
+    ctx.fillStyle = '#12131a';
+    ctx.fillRect(-6, 0, 12, 78);
+    ctx.fillStyle = '#202026';
+    roundedRect(-6, 76, 20, 8, 3);
+    ctx.fill();
+    ctx.restore();
+    ctx.restore();
+  }
+
+  const isSeated = pose === 'sit' || pose === 'moto';
+  const torsoY = isSeated ? -115 : -148 + bob;
+
+  ctx.save();
+  if (pose === 'moto') {
+    ctx.translate(0, -54);
+    ctx.rotate(0.16);
+    ctx.translate(0, 54);
+  }
+
+  ctx.fillStyle = '#111217';
+  roundedRect(-16, torsoY, 32, 65, 8);
+  ctx.fill();
+
+  ctx.strokeStyle = '#d4d4d8';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(2, torsoY + 6, 9, 0.2, Math.PI - 0.2);
+  ctx.stroke();
+
+  const headY = torsoY - 22;
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.arc(0, headY, 16, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Corte de pelo estilo clásico
+  ctx.fillStyle = hairColor;
+  ctx.beginPath();
+  ctx.moveTo(-16, headY - 2);
+  ctx.quadraticCurveTo(-17, headY - 19, -2, headY - 21);
+  ctx.quadraticCurveTo(13, headY - 21, 15, headY - 12);
+  ctx.quadraticCurveTo(8, headY - 13, 1, headY - 12);
+  ctx.quadraticCurveTo(-6, headY - 11, -8, headY - 2);
+  ctx.lineTo(-10, headY + 4);
+  ctx.lineTo(-15, headY + 3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillRect(-9, headY - 5, 3, 8);
+
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.arc(7, headY - 1, 2.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(7.7, headY - 1.7, 0.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#5c3420';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(7, headY + 5, 4, 0.1, Math.PI * 0.8);
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(2, torsoY + 12);
+  if (pose === 'hug' || pose === 'kiss') ctx.rotate(-0.45);
+  else if (pose === 'moto') ctx.rotate(-1.05);
+  else if (pose === 'walk' && holdingHands) ctx.rotate(-0.22);
+  else if (pose === 'walk') ctx.rotate(Math.sin(walkPhase + Math.PI) * 0.15);
+
+  ctx.fillStyle = '#111217';
+  ctx.fillRect(-5, 0, 10, 18);
+  ctx.fillStyle = skin;
+  ctx.fillRect(-4, 18, 8, 32);
+
+  ctx.save();
+  ctx.translate(0, 31);
+  ctx.rotate(Math.PI / 2);
+  ctx.fillStyle = 'rgba(20, 25, 35, 0.65)';
+  ctx.font = 'italic 5.5px serif';
+  ctx.fillText('Nancy', -8, 2);
+  ctx.restore();
+
+  ctx.strokeStyle = '#e4e4e7';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-4, 46);
+  ctx.lineTo(4, 46);
+  ctx.stroke();
+
+  if (holdBag) {
+    drawHandbag(2, 58);
+  }
+  ctx.restore();
+  ctx.restore();
+
+  ctx.restore();
+  drawLabel('Yo', x, y - (isSeated ? 175 : 212));
+}
+
+function drawGirl(x, y, options = {}) {
+  const { facing = 1, walkPhase = 0, pose = 'walk', hasBag = true, holdingHands = false } = options;
+  ctx.save();
+  ctx.translate(x, y);
+
+  const skin = '#deb092';
+  const skinBack = '#cf9e7f';
+  const hairColor = '#141118';
+  const bob = pose === 'walk' ? Math.abs(Math.sin(walkPhase)) * 2.5 : 0;
+
+  if (pose === 'back') {
+    ctx.fillStyle = skin;
+    ctx.fillRect(-11, -60, 8, 52);
+    ctx.fillRect(3, -60, 8, 52);
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(-12, -10, 10, 10);
+    ctx.fillRect(2, -10, 10, 10);
+
+    ctx.save();
+    ctx.translate(-16, -126);
+    ctx.rotate(0.16);
+    ctx.fillStyle = skin;
+    ctx.fillRect(-3, 0, 6.5, 42);
+    ctx.restore();
+
+    ctx.fillStyle = skin;
+    ctx.fillRect(14, -126, 6.5, 42);
+
+    ctx.fillStyle = '#0c0c10';
+    ctx.beginPath();
+    ctx.moveTo(-16, -132);
+    ctx.lineTo(16, -132);
+    ctx.lineTo(26, -54);
+    ctx.lineTo(-26, -54);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = hairColor;
+    ctx.beginPath();
+    ctx.arc(0, -148, 21, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, -118, 24, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (hasBag) drawHandbag(20, -90);
+    drawLabel('Tú', 0, -192);
+    ctx.restore();
+    return;
+  }
+
+  ctx.scale(facing, 1);
+
+  if (pose === 'sit' || pose === 'moto') {
+    ctx.fillStyle = skin;
+    roundedRect(-6, -48, 28, 10, 4);
+    ctx.fill();
+    roundedRect(14, -46, 10, 40, 4);
+    ctx.fill();
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.moveTo(14, -8);
+    ctx.lineTo(29, -2);
+    ctx.lineTo(29, 0);
+    ctx.lineTo(14, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(14, -6, 2.5, 6);
+  } else {
+    const swing = pose === 'walk' ? Math.sin(walkPhase) * 12 : 0;
+    ctx.save();
+    ctx.translate(0, -72 + bob);
+
+    ctx.save();
+    ctx.rotate((-swing * Math.PI) / 180);
+    ctx.fillStyle = skinBack;
+    ctx.fillRect(-4, 0, 8, 64);
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.moveTo(-4, 62);
+    ctx.lineTo(14, 70);
+    ctx.lineTo(14, 72);
+    ctx.lineTo(-4, 72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(-4, 64, 2.5, 8);
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate((swing * Math.PI) / 180);
+    ctx.fillStyle = skin;
+    ctx.fillRect(-4, 0, 8, 64);
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.moveTo(-4, 62);
+    ctx.lineTo(14, 70);
+    ctx.lineTo(14, 72);
+    ctx.lineTo(-4, 72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(-4, 64, 2.5, 8);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  const isSeated = pose === 'sit' || pose === 'moto';
+  const torsoY = isSeated ? -104 : -132 + bob;
+
+  ctx.save();
+  if (pose === 'moto') {
+    ctx.translate(0, -48);
+    ctx.rotate(0.18);
+    ctx.translate(0, 48);
+  }
+
+  ctx.fillStyle = hairColor;
+  ctx.beginPath();
+  ctx.ellipse(-8, torsoY + 12, 22, 34, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#0d0d12';
+  ctx.strokeStyle = '#23232e';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  if (isSeated) {
+    ctx.moveTo(-14, torsoY);
+    ctx.quadraticCurveTo(16, torsoY + 10, 14, torsoY + 26);
+    ctx.lineTo(24, torsoY + 62);
+    ctx.lineTo(-18, torsoY + 62);
+    ctx.lineTo(-14, torsoY + 26);
+  } else {
+    ctx.moveTo(-14, torsoY);
+    ctx.quadraticCurveTo(16, torsoY + 10, 14, torsoY + 26);
+    ctx.lineTo(24, torsoY + 78);
+    ctx.quadraticCurveTo(0, torsoY + 83, -24, torsoY + 78);
+    ctx.lineTo(-14, torsoY + 26);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = '#09090b';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-7, torsoY - 2);
+  ctx.lineTo(9, torsoY - 2);
+  ctx.stroke();
+  ctx.fillStyle = '#e4e4e7';
+  ctx.beginPath();
+  ctx.arc(4, torsoY + 2, 2.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  const headY = torsoY - 19;
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.arc(0, headY, 14.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = hairColor;
+  ctx.beginPath();
+  ctx.arc(0, headY - 3, 15.8, Math.PI * 0.9, Math.PI * 2.02);
+  ctx.lineTo(13, headY - 5);
+  ctx.quadraticCurveTo(4, headY - 8, -5, headY - 3);
+  ctx.quadraticCurveTo(-8, headY + 12, -16, headY + 26);
+  ctx.quadraticCurveTo(-22, headY + 8, -15, headY - 5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.arc(6.5, headY - 1, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(7.3, headY - 1.8, 0.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(235, 100, 165, 0.34)';
+  ctx.beginPath();
+  ctx.arc(5, headY + 3, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#8c324d';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(6.5, headY + 4.5, 3.5, 0.1, Math.PI * 0.8);
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(0, torsoY + 10);
+  if (pose === 'hug' || pose === 'kiss') ctx.rotate(-0.65);
+  else if (pose === 'moto') ctx.rotate(-0.85);
+  else if (pose === 'walk' && holdingHands) ctx.rotate(0.24);
+  ctx.fillStyle = skin;
+  ctx.fillRect(-3.5, 0, 7, 42);
+  ctx.strokeStyle = '#09090b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-4, 34); ctx.lineTo(4, 34);
+  ctx.moveTo(-4, 38); ctx.lineTo(4, 38);
+  ctx.stroke();
+  ctx.restore();
+
+  if (hasBag) {
+    drawHandbag(-6, torsoY + 26);
+  }
+  ctx.restore();
+
+  ctx.restore();
+  drawLabel('Tú', x, y - (isSeated ? 158 : 192));
+}
+
+function drawEnduroMoto(x, y, wheelAngle) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const lx = -140 - ((time * 650 + i * 190) % 520);
+    const ly = -25 - i * 24;
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(lx - 75, ly);
+    ctx.stroke();
+  }
+
+  [-68, 74].forEach(wx => {
+    ctx.save();
+    ctx.translate(wx, -28);
+    ctx.rotate(wheelAngle);
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#9ca3af';
+    ctx.lineWidth = 1.2;
+    for (let a = 0; a < Math.PI; a += Math.PI / 4) {
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * -21, Math.sin(a) * -21);
+      ctx.lineTo(Math.cos(a) * 21, Math.sin(a) * 21);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  ctx.strokeStyle = '#d1d5db';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(74, -28);
+  ctx.lineTo(46, -98);
+  ctx.stroke();
+
+  ctx.fillStyle = '#111827';
+  ctx.beginPath();
+  ctx.arc(44, -98, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.moveTo(49, -78);
+  ctx.quadraticCurveTo(79, -82, 96, -70);
+  ctx.lineTo(56, -70);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(-24, -56, 52, 28);
+  ctx.strokeStyle = '#374151';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(10, -42);
+  ctx.lineTo(-74, -68);
+  ctx.stroke();
+
+  ctx.fillStyle = '#09090b';
+  roundedRect(-62, -74, 86, 13, 6);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(14, -74);
+  ctx.lineTo(50, -88);
+  ctx.lineTo(40, -56);
+  ctx.lineTo(-10, -56);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(17, -72);
+  ctx.lineTo(42, -64);
+  ctx.stroke();
+
+  const headlight = ctx.createRadialGradient(58, -86, 2, 165, -75, 130);
+  headlight.addColorStop(0, 'rgba(255, 250, 210, 0.65)');
+  headlight.addColorStop(1, 'rgba(255, 250, 210, 0)');
+  ctx.fillStyle = headlight;
+  ctx.beginPath();
+  ctx.moveTo(56, -90);
+  ctx.lineTo(250, -45);
+  ctx.lineTo(250, -115);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawBench(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#3f2e21';
+  ctx.fillRect(-65, -46, 130, 8);
+  ctx.fillRect(-65, -82, 130, 14);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(-55, -46, 7, 46);
+  ctx.fillRect(48, -46, 7, 46);
+  ctx.restore();
+}
+
+function updateAndDrawEffects() {
+  for (let i = hearts.length - 1; i >= 0; i--) {
+    const h = hearts[i];
+    h.y += h.vy;
+    h.alpha -= 0.008;
+    if (h.alpha <= 0) {
+      hearts.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = h.alpha;
+    ctx.fillStyle = '#ff6b9d';
+    ctx.font = `${h.size}px sans-serif`;
+    ctx.fillText('❤', h.x, h.y);
+    ctx.restore();
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += (p.tx - p.x) * 0.08;
+    p.y += (p.ty - p.y) * 0.08;
+    p.life--;
+    if (p.life < 60) p.alpha = p.life / 60;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = p.alpha;
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function animate() {
+  try {
+    time += 0.016;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (mode === 'walk') scrollX += 1.4;
+    if (mode === 'moto') scrollX += 8.5;
+
+    drawBackground();
+
+    const groundY = 552;
+    const centerX = canvas.width / 2;
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(centerX, groundY + 2, mode === 'moto' ? 115 : 55, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (mode === 'walk') {
+      const walkPhase = time * 4.5;
+      drawBoy(centerX - 18, groundY, { facing: 1, walkPhase, pose: 'walk', holdBag: boyHoldsBag, holdingHands: true });
+      drawGirl(centerX + 18, groundY, { facing: 1, walkPhase: walkPhase + 0.4, pose: 'walk', hasBag: !boyHoldsBag, holdingHands: true });
+      spawnHeart(centerX, groundY - 190);
+    } else if (mode === 'hug') {
+      drawBoy(centerX - 15, groundY, { facing: 1, pose: 'hug', holdBag: boyHoldsBag });
+      drawGirl(centerX + 15, groundY, { facing: -1, pose: 'hug', hasBag: !boyHoldsBag });
+      spawnHeart(centerX, groundY - 195);
+    } else if (mode === 'kiss') {
+      drawBoy(centerX - 12, groundY, { facing: 1, pose: 'kiss', holdBag: boyHoldsBag });
+      drawGirl(centerX + 12, groundY, { facing: -1, pose: 'kiss', hasBag: !boyHoldsBag });
+      spawnHeart(centerX, groundY - 195);
+    } else if (mode === 'sit') {
+      drawBench(centerX, groundY);
+      drawBoy(centerX - 22, groundY, { facing: 1, pose: 'sit', holdBag: boyHoldsBag });
+      drawGirl(centerX + 20, groundY, { facing: 1, pose: 'sit', hasBag: !boyHoldsBag });
+      spawnHeart(centerX, groundY - 165);
+    } else if (mode === 'moto') {
+      const bounce = Math.sin(time * 18) * 1.5;
+      drawEnduroMoto(centerX, groundY + bounce, time * 18);
+      drawGirl(centerX - 36, groundY - 25 + bounce, { facing: 1, pose: 'moto', hasBag: !boyHoldsBag });
+      drawBoy(centerX - 2, groundY - 21 + bounce, { facing: 1, pose: 'moto', holdBag: boyHoldsBag });
+      spawnHeart(centerX - 15, groundY - 185);
+    } else if (mode === 'moon') {
+      drawBoy(centerX - 21, groundY, { pose: 'back', holdBag: boyHoldsBag });
+      drawGirl(centerX + 21, groundY, { pose: 'back', hasBag: !boyHoldsBag });
+      spawnHeart(centerX, groundY - 195);
+    }
+
+    updateAndDrawEffects();
+  } catch (err) {
+    console.error(err);
+  }
+  requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>
